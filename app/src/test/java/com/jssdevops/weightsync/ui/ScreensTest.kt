@@ -82,6 +82,12 @@ class ScreensTest {
     }
 
     @Test
+    fun connectSaysThatAKeyIsSaved() {
+        render("1-connect-saved") { ConnectScreen("192.168.1.10", true, false, null) { _, _ -> } }
+        compose.onNodeWithText("A key is already saved", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun choose() {
         val people = listOf("Anna", "Ben").map { PersonWeight("weight_$it", it, Reading(57.4, null)) }
         var chosen: String? = null

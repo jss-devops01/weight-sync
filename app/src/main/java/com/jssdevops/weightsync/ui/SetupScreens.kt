@@ -69,7 +69,7 @@ fun ConnectScreen(
         )
         Field(
             label = stringResource(R.string.key_label),
-            help = stringResource(R.string.key_help),
+            help = stringResource(if (hasSavedKey) R.string.key_help_saved else R.string.key_help),
             placeholder = stringResource(if (hasSavedKey) R.string.key_placeholder_saved else R.string.key_placeholder),
             value = key,
             onChange = { key = it },

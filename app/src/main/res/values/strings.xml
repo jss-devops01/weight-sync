@@ -14,8 +14,9 @@
     <string name="address_help">Reserve this address in your router so it never changes.</string>
     <string name="key_label">API key</string>
     <string name="key_placeholder">Paste the key</string>
-    <string name="key_placeholder_saved">Leave empty to keep the current key</string>
+    <string name="key_placeholder_saved">•••••••• (saved)</string>
     <string name="key_help">Having the Homey app on this phone is not enough. Create a key in the Homey Web App, under Settings, API Keys. Allow only reading devices.</string>
+    <string name="key_help_saved">A key is already saved on this phone. Leave this empty to keep it, or paste a new key to replace it.</string>
     <string name="key_storage">The key is stored encrypted on this phone.</string>
     <string name="test_connection">Test connection</string>
     <string name="testing">Testing…</string>
