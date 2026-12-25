@@ -177,6 +177,43 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `a newer weight that fails is reported even when the waiting one was sent`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(57.1, start)
+        health.nextResult = WriteResult.FAILED
+        engine.sync()
+
+        health.nextResult = WriteResult.SUCCESS
+        health.failFor = 56.9
+        clock.now = start.plusSeconds(90)
+        homey.weigh(56.9, start.plusSeconds(60))
+        assertEquals(CheckResult.WRITE_FAILED, engine.sync())
+        assertEquals(57.1, store.current().lastSent!!.weighing.kg, 0.0)
+        assertEquals(56.9, store.current().pending!!.kg, 0.0)
+
+        health.failFor = null
+        assertEquals(CheckResult.SENT, engine.sync())
+        assertEquals(2, health.records.size)
+    }
+
+    @Test
+    fun `missing body fat is remembered, and still sent when it appears`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(60.0, start)
+        engine.sync()
+        assertEquals(false, store.current().bodyFatUnavailable) // The scale may not have updated it yet.
+
+        clock.now = start.plus(Duration.ofMinutes(5))
+        engine.sync()
+        assertEquals(true, store.current().bodyFatUnavailable)
+
+        homey.weigh(60.0, start, fatMassKg = 15.0)
+        engine.sync()
+        assertEquals(false, store.current().bodyFatUnavailable)
+        assertEquals(1, health.bodyFat.size)
+    }
+
+    @Test
     fun `an unavailable Health Connect is retried and not shown as a missing permission`() = runBlocking {
         setUpWithBaseline()
         homey.weigh(57.1, start)
@@ -400,12 +437,14 @@ class SyncEngineTest {
         private val versions = mutableMapOf<String, Long>()
         var access = WriteAccess.ALLOWED
         var nextResult = WriteResult.SUCCESS
+        var failFor: Double? = null
         var writes = 0
 
         override suspend fun writeAccess(data: HealthData) = if (data == HealthData.WEIGHT) access else bodyFatAccess
 
         override suspend fun write(weighing: Weighing, recordId: String, version: Long): WriteResult {
             writes++
+            if (weighing.kg == failFor) return WriteResult.FAILED
             if (nextResult == WriteResult.SUCCESS && version > (versions[recordId] ?: -1)) {
                 records[recordId] = weighing
                 versions[recordId] = version

@@ -23,6 +23,17 @@ enum class WriteResult { SUCCESS, NO_PERMISSION, FAILED }
 /** [UNAVAILABLE] means Health Connect did not answer, which says nothing about the permission. */
 enum class WriteAccess { ALLOWED, DENIED, UNAVAILABLE }
 
+/** What the app may write, as last read from Health Connect. */
+data class HealthAccess(val weight: WriteAccess, val bodyFat: WriteAccess) {
+    fun of(data: HealthData): WriteAccess = when (data) {
+        HealthData.WEIGHT -> weight
+        HealthData.BODY_FAT -> bodyFat
+    }
+
+    /** What the person can still allow. */
+    val denied: Set<HealthData> get() = HealthData.entries.filterTo(mutableSetOf()) { of(it) == WriteAccess.DENIED }
+}
+
 enum class HealthData(internal val record: KClass<out Record>) {
     WEIGHT(WeightRecord::class),
     BODY_FAT(BodyFatRecord::class);

@@ -53,6 +53,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
             SentWeight(it, Instant.ofEpochMilli(p[SENT_AT] ?: 0), p[SENT_RECORD_ID].orEmpty(), p[SENT_BODY_FAT])
         },
         bodyFatDue = p[BODY_FAT_DUE] ?: false,
+        bodyFatUnavailable = p[BODY_FAT_UNAVAILABLE] ?: false,
         lastContactAt = p[LAST_CONTACT]?.let(Instant::ofEpochMilli),
         noContactNotified = p[NO_CONTACT_NOTIFIED] ?: false,
         problem = p[PROBLEM]?.let { name -> Problem.entries.find { it.name == name } },
@@ -79,6 +80,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         p.put(SENT_RECORD_ID, s.lastSent?.recordId)
         p.put(SENT_BODY_FAT, s.lastSent?.bodyFatPercent)
         p[BODY_FAT_DUE] = s.bodyFatDue
+        p[BODY_FAT_UNAVAILABLE] = s.bodyFatUnavailable
         p.put(LAST_CONTACT, s.lastContactAt?.toEpochMilli())
         p[NO_CONTACT_NOTIFIED] = s.noContactNotified
         p.put(PROBLEM, s.problem?.name)
@@ -112,6 +114,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         val SENT_RECORD_ID = stringPreferencesKey("sent_record_id")
         val SENT_BODY_FAT = doublePreferencesKey("sent_body_fat")
         val BODY_FAT_DUE = booleanPreferencesKey("body_fat_due")
+        val BODY_FAT_UNAVAILABLE = booleanPreferencesKey("body_fat_unavailable")
         val LAST_CONTACT = longPreferencesKey("last_contact")
         val NO_CONTACT_NOTIFIED = booleanPreferencesKey("no_contact_notified")
         val PROBLEM = stringPreferencesKey("problem")

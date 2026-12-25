@@ -44,12 +44,14 @@ class SyncEngine(
     suspend fun sync(): CheckResult? = mutex.withLock {
         if (!store.current().setupDone) return null
         // A weight that is already on this phone can be sent without Homey.
-        val flushed = if (store.current().pending != null) sendPending() else null
+        val waiting = store.current().pending
+        val flushed = if (waiting != null) sendPending() else null
         val fetched = fetchAndSend()
         val result = when {
             flushed == null -> fetched
             // Homey was still read, for a newer weight and the contact time, but that must not hide the failure.
-            store.current().pending != null -> flushed
+            // When a newer weight is waiting instead, only `fetched` says what happened to it.
+            store.current().pending == waiting -> flushed
             flushed == CheckResult.SENT && fetched == CheckResult.NOTHING_NEW -> CheckResult.SENT
             else -> fetched
         }
@@ -179,7 +181,10 @@ class SyncEngine(
         // The fat mass always belongs to Homey's current weight, which may no longer be the one that was sent.
         if (!SyncDecider.isSameWeight(weightKg, sent.weighing.kg)) return true
         if (!BodyFat.isSettled(sent.weighing.time, clock.instant())) return true
-        val percent = BodyFat.percent(person.fatMassKg, weightKg) ?: return true
+        val percent = BodyFat.percent(person.fatMassKg, weightKg)
+        // Still due, because the value can appear later. Until then the app must not promise it.
+        store.update { it.copy(bodyFatUnavailable = percent == null) }
+        if (percent == null) return true
 
         when (health.writeAccess(HealthData.BODY_FAT)) {
             WriteAccess.ALLOWED -> Unit
@@ -214,6 +219,7 @@ class SyncEngine(
                         pending = null,
                         lastSent = SentWeight(pending, clock.instant(), recordId),
                         bodyFatDue = true,
+                        bodyFatUnavailable = false,
                         problem = it.problem.takeIf { problem -> problem != Problem.HEALTH_PERMISSION },
                     )
                 }

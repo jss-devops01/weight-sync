@@ -39,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jssdevops.weightsync.R
+import com.jssdevops.weightsync.health.HealthAccess
 import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.settings.AppState
 import com.jssdevops.weightsync.settings.CheckResult
@@ -54,8 +55,8 @@ fun MainScreen(
     format: Format,
     busy: Boolean,
     justChecked: Boolean,
-    weightAccess: WriteAccess,
-    bodyFatAccess: WriteAccess,
+    /** Null while it is not known yet. */
+    access: HealthAccess?,
     backgroundAllowed: Boolean,
     onSync: () -> Unit,
     onUndo: () -> Unit,
@@ -91,8 +92,9 @@ fun MainScreen(
             val bodyFat = sent?.bodyFatPercent
             if (bodyFat != null) {
                 Text(stringResource(R.string.body_fat_sent, format.percent(bodyFat)), style = Type.Body)
-            } else if (state.bodyFatDue && bodyFatAccess == WriteAccess.ALLOWED) {
-                Text(stringResource(R.string.body_fat_due), style = Type.Body, color = Colors.Body)
+            } else if (state.bodyFatDue && access?.bodyFat == WriteAccess.ALLOWED) {
+                val text = if (state.bodyFatUnavailable) R.string.body_fat_unavailable else R.string.body_fat_due
+                Text(stringResource(text), style = Type.Body, color = Colors.Body)
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
@@ -118,15 +120,15 @@ fun MainScreen(
                 R.string.row_health,
                 stringResource(
                     when {
-                        weightAccess == WriteAccess.UNAVAILABLE -> R.string.row_health_unavailable
-                        weightAccess == WriteAccess.DENIED -> R.string.row_health_denied
-                        bodyFatAccess == WriteAccess.DENIED -> R.string.row_health_weight_only
+                        access == null -> R.string.row_health_unknown
+                        access.weight == WriteAccess.UNAVAILABLE -> R.string.row_health_unavailable
+                        access.weight == WriteAccess.DENIED -> R.string.row_health_denied
+                        access.bodyFat == WriteAccess.DENIED -> R.string.row_health_weight_only
+                        access.bodyFat == WriteAccess.UNAVAILABLE -> R.string.row_health_unavailable
                         else -> R.string.row_health_allowed
                     },
                 ),
-                onClick = onAllowWriting.takeIf {
-                    weightAccess == WriteAccess.DENIED || bodyFatAccess == WriteAccess.DENIED
-                },
+                onClick = onAllowWriting.takeIf { access?.denied.orEmpty().isNotEmpty() },
             )
             RowDivider()
             StatusRow(

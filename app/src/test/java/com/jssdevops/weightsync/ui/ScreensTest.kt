@@ -3,7 +3,11 @@ package com.jssdevops.weightsync.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -12,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.jssdevops.weightsync.R
+import com.jssdevops.weightsync.health.HealthAccess
 import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.homey.PersonWeight
 import com.jssdevops.weightsync.homey.Reading
@@ -62,7 +67,11 @@ class ScreensTest {
 
     @Composable
     private fun Main(state: AppState, onUndo: () -> Unit = {}, access: WriteAccess = WriteAccess.ALLOWED, bodyFatAccess: WriteAccess = access) =
-        MainScreen(state, format, false, false, access, bodyFatAccess, access == WriteAccess.ALLOWED, {}, onUndo, {}, {}, {})
+        Main(state, HealthAccess(access, bodyFatAccess), onUndo)
+
+    @Composable
+    private fun Main(state: AppState, access: HealthAccess?, onUndo: () -> Unit = {}) =
+        MainScreen(state, format, false, false, access, access?.weight == WriteAccess.ALLOWED, {}, onUndo, {}, {}, {})
 
     @Test
     fun connect() {
@@ -129,7 +138,23 @@ class ScreensTest {
     fun mainWithoutBodyFatPermission() {
         render("4-main-weight-only") { Main(state.copy(bodyFatDue = true), bodyFatAccess = WriteAccess.DENIED) }
         compose.onNodeWithText("Weight only. Tap to add body fat.").assertIsDisplayed()
-        compose.onNodeWithText("Body fat follows at a later sync.").assertDoesNotExist()
+        compose.onNodeWithText("Waiting for the scale to update body fat.").assertDoesNotExist()
+    }
+
+    @Test
+    fun mainBeforeThePermissionsAreKnown() {
+        compose.setContent { AppTheme { Main(state.copy(bodyFatDue = true), access = null) } }
+        compose.onNodeWithText("Checking…").assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithText("Waiting for the scale to update body fat.").assertDoesNotExist()
+    }
+
+    @Test
+    fun mainPromisesBodyFatOnlyWhenItCanCome() {
+        var state by mutableStateOf(state.copy(bodyFatDue = true))
+        compose.setContent { AppTheme { Main(state) } }
+        compose.onNodeWithText("Waiting for the scale to update body fat.").assertIsDisplayed()
+        state = state.copy(bodyFatUnavailable = true)
+        compose.onNodeWithText("Homey has no usable body fat right now.").assertIsDisplayed()
     }
 
     @Test

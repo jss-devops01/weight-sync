@@ -51,6 +51,8 @@ data class AppState(
     val lastSent: SentWeight? = null,
     /** Body fat for [lastSent] still has to be sent. */
     val bodyFatDue: Boolean = false,
+    /** At the last check, Homey had no usable fat mass for [lastSent], although the scale had time to update it. */
+    val bodyFatUnavailable: Boolean = false,
     val lastContactAt: Instant? = null,
     val noContactNotified: Boolean = false,
     val problem: Problem? = null,

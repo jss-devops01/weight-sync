@@ -45,13 +45,15 @@
     <string name="weighed_and_sent">Weighed %1$s. In Health Connect since %2$s.</string>
     <string name="weighed">Weighed %1$s</string>
     <string name="body_fat_sent">Body fat %1$s, also in Health Connect.</string>
-    <string name="body_fat_due">Body fat follows at a later sync.</string>
+    <string name="body_fat_due">Waiting for the scale to update body fat.</string>
+    <string name="body_fat_unavailable">Homey has no usable body fat right now.</string>
     <string name="sync_now">Sync now</string>
     <string name="syncing">Checking…</string>
     <string name="undo_last">Undo last</string>
     <string name="row_homey">Homey</string>
     <string name="row_homey_reached">Scale reached %1$s</string>
     <string name="row_health">Health Connect</string>
+    <string name="row_health_unknown">Checking…</string>
     <string name="row_health_allowed">Allowed to write weight and body fat</string>
     <string name="row_health_weight_only">Weight only. Tap to add body fat.</string>
     <string name="row_health_denied">Not allowed to write weight. Tap to allow.</string>
