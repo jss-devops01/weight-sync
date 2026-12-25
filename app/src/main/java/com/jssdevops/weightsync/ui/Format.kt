@@ -17,6 +17,8 @@ class Format(private val zone: ZoneId = ZoneId.systemDefault(), private val toda
         return rounded.setScale(maxOf(rounded.scale(), 1)).toPlainString()
     }
 
+    fun percent(percent: Double): String = String.format(Locale.UK, "%.1f%%", percent)
+
     fun time(instant: Instant): String = TIME.format(instant.atZone(zone))
 
     /** "today at 07:12", "yesterday at 07:12" or "22 December at 07:09". */

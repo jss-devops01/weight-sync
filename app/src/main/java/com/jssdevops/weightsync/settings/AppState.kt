@@ -12,7 +12,15 @@ data class Selection(
     val personName: String,
 )
 
-data class SentWeight(val weighing: Weighing, val sentAt: Instant, val recordId: String)
+data class SentWeight(
+    val weighing: Weighing,
+    val sentAt: Instant,
+    val recordId: String,
+    /** Set once body fat for this weigh-in is in Health Connect too. */
+    val bodyFatPercent: Double? = null,
+) {
+    val bodyFatRecordId: String get() = "$recordId:body-fat"
+}
 
 sealed interface StoredKey {
     data object Missing : StoredKey
@@ -26,7 +34,7 @@ sealed interface StoredKey {
 /** A problem that needs the user. Being offline for a while is not one. */
 enum class Problem { KEY_MISSING, KEY_UNREADABLE, KEY_REJECTED, READING_MISSING, DEVICE_MISSING, HEALTH_PERMISSION }
 
-enum class CheckResult { SENT, NOTHING_NEW, NO_USABLE_WEIGHT, HOMEY_UNREACHABLE, HOMEY_UNEXPECTED, NEEDS_ATTENTION, WRITE_FAILED }
+enum class CheckResult { SENT, NOTHING_NEW, NO_USABLE_WEIGHT, HOMEY_UNREACHABLE, HOMEY_UNEXPECTED, NEEDS_ATTENTION, WRITE_FAILED, BODY_FAT_FAILED }
 
 data class LastCheck(val result: CheckResult, val at: Instant)
 
@@ -41,6 +49,8 @@ data class AppState(
     /** Goes up with every new [pending] weight, so that a corrected weight replaces its earlier record. */
     val recordVersion: Long = 1,
     val lastSent: SentWeight? = null,
+    /** Body fat for [lastSent] still has to be sent. */
+    val bodyFatDue: Boolean = false,
     val lastContactAt: Instant? = null,
     val noContactNotified: Boolean = false,
     val problem: Problem? = null,

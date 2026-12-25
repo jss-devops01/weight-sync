@@ -1,7 +1,7 @@
 # Weight sync
 
-An Android app that reads one person's weight from a Homey Pro over the home network and writes it to Health Connect.
-Samsung Health can then import it. On the phone the app is called **Weight bridge**.
+An Android app that reads one person's weight and body fat from a Homey Pro over the home network and writes them to
+Health Connect. Samsung Health can then import them. On the phone the app is called **Weight bridge**.
 
 ```
 Scale -> ESPHome -> Homey -> (Wi-Fi, HTTPS) -> this app -> Health Connect -> Samsung Health
@@ -74,6 +74,7 @@ uninstalled before the release version can be installed.
 | `sync/SyncEngine` | One sync, used by the worker and by **Sync now** |
 | `sync/SyncWorker` | Runs a sync every 15 minutes at best, on unmetered Wi-Fi |
 | `sync/ContactCheckWorker` | Warns after 7 days without contact, even without Wi-Fi |
+| `sync/BodyFat` | Works out body fat, and when it belongs to the new weight |
 | `health/HealthWriter` | Writes and deletes Health Connect records |
 | `settings/SettingsStore` | Settings and sync state. The API key is encrypted with the Android Keystore |
 
@@ -85,6 +86,10 @@ uninstalled before the release version can be installed.
 - **Only the latest weight is visible:** weigh-ins between two syncs are lost, except the last one.
 - **No duplicates:** each record has an ID made of the device, the person and the time, so a retry never adds a second one.
   If Homey corrects a weight but keeps its time, a higher record version makes Health Connect replace the record.
+- **Body fat is optional and follows the weight:** Homey has only the fat mass (`measure_weight.fat_mass_<person>`), so
+  the app divides it by the weight. The scale's controller updates the fat mass up to a minute after the weight, so the
+  app waits 2 minutes and usually sends body fat at the next sync. It is only as good as the formula in the scale's
+  ESPHome configuration. To send weight only, refuse the body fat permission.
 - **Logs** contain outcomes, never the key or a weight. To read them: `adb logcat -s WeightSync`.
 
 ## Licence of the font

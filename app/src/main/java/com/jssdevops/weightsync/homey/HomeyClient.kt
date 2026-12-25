@@ -82,13 +82,13 @@ class HomeyClient(
             name = device.string("name") ?: "Scale",
             room = device.string("zoneName"),
             people = capabilities.mapNotNull { (capabilityId, value) ->
-                (value as? JsonObject)?.let { parsePerson(capabilityId, it) }
+                (value as? JsonObject)?.let { parsePerson(capabilityId, it, capabilities) }
             },
         )
     }
 
-    /** The scale also reports fat mass, muscle mass and an unassigned weight; those are not a person's weight. */
-    private fun parsePerson(capabilityId: String, capability: JsonObject): PersonWeight? {
+    /** The scale also reports muscle mass and an unassigned weight; those are not used. */
+    private fun parsePerson(capabilityId: String, capability: JsonObject, all: JsonObject): PersonWeight? {
         if (!capabilityId.startsWith(PERSON_PREFIX)) return null
         val suffix = capabilityId.removePrefix(PERSON_PREFIX)
         val title = capability.string("title")?.removePrefix("Weight ")?.trim()
@@ -96,9 +96,10 @@ class HomeyClient(
             capabilityId = capabilityId,
             name = title?.ifEmpty { null } ?: suffix.replaceFirstChar(Char::uppercase),
             reading = Reading(
-                kg = (capability["value"] as? JsonPrimitive)?.doubleOrNull,
+                kg = capability.number("value"),
                 lastUpdated = parseInstant(capability["lastUpdated"]),
             ),
+            fatMassKg = (all[FAT_MASS_PREFIX + suffix] as? JsonObject)?.number("value"),
         )
     }
 
@@ -115,7 +116,10 @@ class HomeyClient(
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
+    private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
+
     companion object {
+        private const val FAT_MASS_PREFIX = "measure_weight.fat_mass_"
         const val PERSON_PREFIX = "measure_weight.weight_"
 
         fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()

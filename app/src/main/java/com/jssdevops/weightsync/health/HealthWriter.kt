@@ -4,13 +4,18 @@ import android.content.Context
 import android.os.RemoteException
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Percentage
 import com.jssdevops.weightsync.sync.Weighing
 import java.io.IOException
+import java.time.Instant
 import java.time.ZoneId
+import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
 
 enum class WriteResult { SUCCESS, NO_PERMISSION, FAILED }
@@ -18,8 +23,15 @@ enum class WriteResult { SUCCESS, NO_PERMISSION, FAILED }
 /** [UNAVAILABLE] means Health Connect did not answer, which says nothing about the permission. */
 enum class WriteAccess { ALLOWED, DENIED, UNAVAILABLE }
 
-interface WeightStore {
-    suspend fun writeAccess(): WriteAccess
+enum class HealthData(internal val record: KClass<out Record>) {
+    WEIGHT(WeightRecord::class),
+    BODY_FAT(BodyFatRecord::class);
+
+    val permission: String get() = HealthPermission.getWritePermission(record)
+}
+
+interface HealthStore {
+    suspend fun writeAccess(data: HealthData): WriteAccess
 
     /**
      * Writes the weight. Repeating the call with the same [recordId] never creates a second record.
@@ -29,15 +41,18 @@ interface WeightStore {
      */
     suspend fun write(weighing: Weighing, recordId: String, version: Long): WriteResult
 
-    suspend fun delete(recordId: String): WriteResult
+    /** Writes body fat for the weigh-in at [time]. [recordId] and [version] work as in [write]. */
+    suspend fun writeBodyFat(percent: Double, time: Instant, recordId: String, version: Long): WriteResult
+
+    suspend fun delete(data: HealthData, recordId: String): WriteResult
 }
 
-class HealthWriter(private val context: Context) : WeightStore {
+class HealthWriter(private val context: Context) : HealthStore {
 
-    override suspend fun writeAccess(): WriteAccess =
+    override suspend fun writeAccess(data: HealthData): WriteAccess =
         try {
             val granted = client().permissionController.getGrantedPermissions()
-            if (WRITE_WEIGHT in granted) WriteAccess.ALLOWED else WriteAccess.DENIED
+            if (data.permission in granted) WriteAccess.ALLOWED else WriteAccess.DENIED
         } catch (e: Exception) {
             if (!e.isHealthConnectFailure()) throw e
             WriteAccess.UNAVAILABLE
@@ -50,19 +65,39 @@ class HealthWriter(private val context: Context) : WeightStore {
                     time = weighing.time,
                     zoneOffset = ZoneId.systemDefault().rules.getOffset(weighing.time),
                     weight = Mass.kilograms(weighing.kg),
-                    metadata = Metadata.activelyRecorded(
-                        device = Device(type = Device.TYPE_SCALE),
-                        clientRecordId = recordId,
-                        clientRecordVersion = version,
-                    ),
+                    metadata = metadata(recordId, version),
                 ),
             ),
         )
     }
 
-    override suspend fun delete(recordId: String): WriteResult = attempt {
+    override suspend fun writeBodyFat(
+        percent: Double,
+        time: Instant,
+        recordId: String,
+        version: Long,
+    ): WriteResult = attempt {
+        client().insertRecords(
+            listOf(
+                BodyFatRecord(
+                    time = time,
+                    zoneOffset = ZoneId.systemDefault().rules.getOffset(time),
+                    percentage = Percentage(percent),
+                    metadata = metadata(recordId, version),
+                ),
+            ),
+        )
+    }
+
+    private fun metadata(recordId: String, version: Long) = Metadata.activelyRecorded(
+        device = Device(type = Device.TYPE_SCALE),
+        clientRecordId = recordId,
+        clientRecordVersion = version,
+    )
+
+    override suspend fun delete(data: HealthData, recordId: String): WriteResult = attempt {
         client().deleteRecords(
-            recordType = WeightRecord::class,
+            recordType = data.record,
             recordIdsList = emptyList(),
             clientRecordIdsList = listOf(recordId),
         )
@@ -86,9 +121,5 @@ class HealthWriter(private val context: Context) : WeightStore {
         is CancellationException -> false
         is RemoteException, is IOException, is IllegalStateException, is UnsupportedOperationException -> true
         else -> false
-    }
-
-    companion object {
-        val WRITE_WEIGHT: String = HealthPermission.getWritePermission(WeightRecord::class)
     }
 }

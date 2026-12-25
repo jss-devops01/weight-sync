@@ -1,7 +1,8 @@
 package com.jssdevops.weightsync.sync
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.jssdevops.weightsync.health.WeightStore
+import com.jssdevops.weightsync.health.HealthData
+import com.jssdevops.weightsync.health.HealthStore
 import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.health.WriteResult
 import com.jssdevops.weightsync.homey.HomeyAddress
@@ -229,6 +230,78 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `body fat waits until the scale has updated it, and is sent once`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(60.0, start, fatMassKg = 9.0) // Still from the previous weigh-in.
+        assertEquals(CheckResult.SENT, engine.sync())
+        assertEquals(emptyMap<String, Double>(), health.bodyFat)
+
+        homey.weigh(60.0, start, fatMassKg = 15.0)
+        clock.now = start.plus(Duration.ofMinutes(2))
+        engine.sync()
+        assertEquals(mapOf(recordId(start) + ":body-fat" to 25.0), health.bodyFat)
+        assertEquals(25.0, store.current().lastSent!!.bodyFatPercent!!, 0.0)
+
+        homey.weigh(60.0, start, fatMassKg = 18.0)
+        engine.sync()
+        assertEquals(listOf(25.0), health.bodyFat.values.toList())
+    }
+
+    @Test
+    fun `body fat of a newer weight is never paired with the sent one`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(60.0, start)
+        engine.sync()
+        clock.now = start.plus(Duration.ofMinutes(5))
+        homey.weigh(61.0, clock.now, fatMassKg = 15.0)
+        engine.sync()
+        assertEquals(emptyMap<String, Double>(), health.bodyFat)
+    }
+
+    @Test
+    fun `refusing body fat does not affect the weight`() = runBlocking {
+        setUpWithBaseline()
+        health.bodyFatAccess = WriteAccess.DENIED
+        clock.now = start.plus(Duration.ofMinutes(5))
+        homey.weigh(60.0, start, fatMassKg = 15.0)
+        assertEquals(CheckResult.SENT, engine.sync())
+        assertNull(store.current().problem)
+        assertEquals(0, alerts.waiting)
+        assertEquals(emptyMap<String, Double>(), health.bodyFat)
+    }
+
+    @Test
+    fun `a failed body fat write is reported and retried`() = runBlocking {
+        setUpWithBaseline()
+        health.bodyFatResult = WriteResult.FAILED
+        clock.now = start.plus(Duration.ofMinutes(5))
+        homey.weigh(60.0, start, fatMassKg = 15.0)
+        assertEquals(CheckResult.BODY_FAT_FAILED, engine.sync())
+        assertEquals(1, health.records.size)
+        health.bodyFatResult = WriteResult.SUCCESS
+        engine.sync()
+        assertEquals(1, health.bodyFat.size)
+        assertEquals(1, health.writes)
+    }
+
+    @Test
+    fun `undo removes body fat too`() = runBlocking {
+        setUpWithBaseline()
+        clock.now = start.plus(Duration.ofMinutes(5))
+        homey.weigh(60.0, start, fatMassKg = 15.0)
+        engine.sync()
+        engine.undoLast()
+        engine.sync()
+        assertEquals(0, health.bodyFat.size + health.records.size)
+    }
+
+    @Test
+    fun `implausible body fat is not sent`() {
+        assertEquals(25.0, BodyFat.percent(15.0, 60.0)!!, 0.0)
+        for (fatMass in listOf(null, Double.NaN, 0.01, 59.0)) assertNull(BodyFat.percent(fatMass, 60.0))
+    }
+
+    @Test
     fun `undo removes the record and does not send it again`() = runBlocking {
         setUpWithBaseline()
         homey.weigh(63.0, start)
@@ -304,8 +377,8 @@ class SyncEngineTest {
         var result: HomeyResult<ScaleDevice> = HomeyResult.Unreachable
         var calls = 0
 
-        fun weigh(kg: Double, at: Instant) {
-            val person = PersonWeight(WEIGHT, "Anna", Reading(kg, at))
+        fun weigh(kg: Double, at: Instant, fatMassKg: Double? = null) {
+            val person = PersonWeight(WEIGHT, "Anna", Reading(kg, at), fatMassKg)
             result = HomeyResult.Success(ScaleDevice("scale-1", "Scale", null, listOf(person)))
         }
 
@@ -319,14 +392,17 @@ class SyncEngineTest {
     }
 
     /** Like Health Connect, reports success but ignores a version that is not higher than the stored one. */
-    private class FakeHealth : WeightStore {
+    private class FakeHealth : HealthStore {
         val records = mutableMapOf<String, Weighing>()
+        val bodyFat = mutableMapOf<String, Double>()
+        var bodyFatAccess = WriteAccess.ALLOWED
+        var bodyFatResult = WriteResult.SUCCESS
         private val versions = mutableMapOf<String, Long>()
         var access = WriteAccess.ALLOWED
         var nextResult = WriteResult.SUCCESS
         var writes = 0
 
-        override suspend fun writeAccess() = access
+        override suspend fun writeAccess(data: HealthData) = if (data == HealthData.WEIGHT) access else bodyFatAccess
 
         override suspend fun write(weighing: Weighing, recordId: String, version: Long): WriteResult {
             writes++
@@ -337,8 +413,15 @@ class SyncEngineTest {
             return nextResult
         }
 
-        override suspend fun delete(recordId: String): WriteResult {
-            if (nextResult == WriteResult.SUCCESS) records.remove(recordId)
+        override suspend fun writeBodyFat(percent: Double, time: Instant, recordId: String, version: Long): WriteResult {
+            if (bodyFatResult == WriteResult.SUCCESS) bodyFat[recordId] = percent
+            return bodyFatResult
+        }
+
+        override suspend fun delete(data: HealthData, recordId: String): WriteResult {
+            if (nextResult == WriteResult.SUCCESS) {
+                if (data == HealthData.WEIGHT) records.remove(recordId) else bodyFat.remove(recordId)
+            }
             return nextResult
         }
     }

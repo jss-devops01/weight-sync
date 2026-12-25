@@ -24,8 +24,8 @@ android {
         applicationId = "com.jssdevops.weightsync"
         minSdk = 34 // Health Connect is part of Android from this version.
         targetSdk = 36 // 37 enforces the local network permission, which the app does not request yet.
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
         buildConfigField("String", "PEOPLE", "\"$people\"")
         buildConfigField("String", "HOMEY_ADDRESS", "\"$homeyAddress\"")
     }

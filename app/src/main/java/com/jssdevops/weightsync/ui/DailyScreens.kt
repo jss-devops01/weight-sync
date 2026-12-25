@@ -54,7 +54,8 @@ fun MainScreen(
     format: Format,
     busy: Boolean,
     justChecked: Boolean,
-    writeAccess: WriteAccess,
+    weightAccess: WriteAccess,
+    bodyFatAccess: WriteAccess,
     backgroundAllowed: Boolean,
     onSync: () -> Unit,
     onUndo: () -> Unit,
@@ -87,6 +88,12 @@ fun MainScreen(
                 },
                 style = Type.Body,
             )
+            val bodyFat = sent?.bodyFatPercent
+            if (bodyFat != null) {
+                Text(stringResource(R.string.body_fat_sent, format.percent(bodyFat)), style = Type.Body)
+            } else if (state.bodyFatDue && bodyFatAccess == WriteAccess.ALLOWED) {
+                Text(stringResource(R.string.body_fat_due), style = Type.Body, color = Colors.Body)
+            }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
             val half = Modifier.weight(1f).fillMaxHeight()
@@ -110,13 +117,16 @@ fun MainScreen(
             StatusRow(
                 R.string.row_health,
                 stringResource(
-                    when (writeAccess) {
-                        WriteAccess.ALLOWED -> R.string.row_health_allowed
-                        WriteAccess.DENIED -> R.string.row_health_denied
-                        WriteAccess.UNAVAILABLE -> R.string.row_health_unavailable
+                    when {
+                        weightAccess == WriteAccess.UNAVAILABLE -> R.string.row_health_unavailable
+                        weightAccess == WriteAccess.DENIED -> R.string.row_health_denied
+                        bodyFatAccess == WriteAccess.DENIED -> R.string.row_health_weight_only
+                        else -> R.string.row_health_allowed
                     },
                 ),
-                onClick = onAllowWriting.takeIf { writeAccess == WriteAccess.DENIED },
+                onClick = onAllowWriting.takeIf {
+                    weightAccess == WriteAccess.DENIED || bodyFatAccess == WriteAccess.DENIED
+                },
             )
             RowDivider()
             StatusRow(
@@ -150,6 +160,7 @@ private fun checkText(state: AppState, justChecked: Boolean): Int? = when (state
     CheckResult.HOMEY_UNREACHABLE -> R.string.result_unreachable
     CheckResult.HOMEY_UNEXPECTED -> R.string.result_unexpected
     CheckResult.WRITE_FAILED -> R.string.result_write_failed
+    CheckResult.BODY_FAT_FAILED -> R.string.result_body_fat_failed
     CheckResult.NEEDS_ATTENTION ->
         if (state.problem == Problem.HEALTH_PERMISSION) R.string.result_waiting else R.string.result_attention
 }
@@ -238,7 +249,10 @@ fun UndoScreen(
         }
         TitleBlock(
             stringResource(R.string.undo_title, format.kg(sent.weighing.kg)),
-            stringResource(R.string.undo_intro, format.dayAndTime(sent.weighing.time)),
+            stringResource(
+                if (sent.bodyFatPercent == null) R.string.undo_intro else R.string.undo_intro_body_fat,
+                format.dayAndTime(sent.weighing.time),
+            ),
         )
         Column(
             Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp)).padding(16.dp),

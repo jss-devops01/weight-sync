@@ -1,10 +1,12 @@
 package com.jssdevops.weightsync.sync
 
-import com.jssdevops.weightsync.health.WeightStore
+import com.jssdevops.weightsync.health.HealthData
+import com.jssdevops.weightsync.health.HealthStore
 import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.health.WriteResult
 import com.jssdevops.weightsync.homey.HomeyApi
 import com.jssdevops.weightsync.homey.HomeyResult
+import com.jssdevops.weightsync.homey.PersonWeight
 import com.jssdevops.weightsync.homey.ScaleDevice
 import com.jssdevops.weightsync.settings.AppState
 import com.jssdevops.weightsync.settings.CheckResult
@@ -30,7 +32,7 @@ interface Alerts {
 /** One sync, shared by the background worker and the "Sync now" button. */
 class SyncEngine(
     private val homey: HomeyApi,
-    private val health: WeightStore,
+    private val health: HealthStore,
     private val store: SettingsStore,
     private val alerts: Alerts,
     private val clock: Clock = Clock.systemUTC(),
@@ -63,6 +65,7 @@ class SyncEngine(
                 baseline = baseline,
                 pending = null,
                 lastSent = null,
+                bodyFatDue = false,
                 problem = null,
                 lastContactAt = clock.instant(),
                 noContactNotified = false,
@@ -78,11 +81,18 @@ class SyncEngine(
         }
     }
 
-    /** Removes the last weight. Its value stays handled, so the next sync does not send it again. */
+    /** Removes the last weight and its body fat. The weight's value stays handled, so the next sync does not send it again. */
     suspend fun undoLast(): WriteResult = mutex.withLock {
         val sent = store.current().lastSent ?: return WriteResult.SUCCESS
-        val result = health.delete(sent.recordId)
-        if (result == WriteResult.SUCCESS) store.update { it.copy(lastSent = null, lastCheck = null) }
+        if (sent.bodyFatPercent != null) {
+            val result = health.delete(HealthData.BODY_FAT, sent.bodyFatRecordId)
+            if (result != WriteResult.SUCCESS) return result
+            store.update { it.copy(lastSent = sent.copy(bodyFatPercent = null), bodyFatDue = false) }
+        }
+        val result = health.delete(HealthData.WEIGHT, sent.recordId)
+        if (result == WriteResult.SUCCESS) {
+            store.update { it.copy(lastSent = null, bodyFatDue = false, lastCheck = null) }
+        }
         result
     }
 
@@ -133,6 +143,13 @@ class SyncEngine(
     private suspend fun handleDevice(device: ScaleDevice, selection: Selection): CheckResult {
         val person = device.people.find { it.capabilityId == selection.capabilityId }
             ?: return needsAttention(Problem.READING_MISSING)
+        val weightResult = sendIfNew(person)
+        val bodyFatFailed = !sendBodyFatIfDue(person)
+        val weightIsFine = weightResult == CheckResult.SENT || weightResult == CheckResult.NOTHING_NEW
+        return if (bodyFatFailed && weightIsFine) CheckResult.BODY_FAT_FAILED else weightResult
+    }
+
+    private suspend fun sendIfNew(person: PersonWeight): CheckResult {
         val state = store.current()
         return when (val decision = SyncDecider.decide(person.reading, state.baseline, clock.instant())) {
             Decision.NoUsableWeight -> CheckResult.NO_USABLE_WEIGHT
@@ -151,11 +168,36 @@ class SyncEngine(
         }
     }
 
+    /**
+     * Sends body fat after its weight, often one sync later. Without permission it simply stays due, because body
+     * fat is optional. Returns false only when a write failed.
+     */
+    private suspend fun sendBodyFatIfDue(person: PersonWeight): Boolean {
+        val state = store.current()
+        val sent = state.lastSent?.takeIf { state.bodyFatDue } ?: return true
+        val weightKg = person.reading.kg ?: return true
+        // The fat mass always belongs to Homey's current weight, which may no longer be the one that was sent.
+        if (!SyncDecider.isSameWeight(weightKg, sent.weighing.kg)) return true
+        if (!BodyFat.isSettled(sent.weighing.time, clock.instant())) return true
+        val percent = BodyFat.percent(person.fatMassKg, weightKg) ?: return true
+
+        when (health.writeAccess(HealthData.BODY_FAT)) {
+            WriteAccess.ALLOWED -> Unit
+            WriteAccess.DENIED -> return true
+            WriteAccess.UNAVAILABLE -> return false
+        }
+        val result = health.writeBodyFat(percent, sent.weighing.time, sent.bodyFatRecordId, state.recordVersion)
+        if (result == WriteResult.SUCCESS) {
+            store.update { it.copy(lastSent = sent.copy(bodyFatPercent = percent), bodyFatDue = false) }
+        }
+        return result != WriteResult.FAILED
+    }
+
     private suspend fun sendPending(): CheckResult {
         val state = store.current()
         val pending = state.pending ?: return CheckResult.NOTHING_NEW
         val selection = state.selection ?: return CheckResult.NOTHING_NEW
-        when (health.writeAccess()) {
+        when (health.writeAccess(HealthData.WEIGHT)) {
             WriteAccess.ALLOWED -> Unit
             WriteAccess.DENIED -> return weightWaiting()
             WriteAccess.UNAVAILABLE -> return CheckResult.WRITE_FAILED
@@ -171,6 +213,7 @@ class SyncEngine(
                         baseline = Baseline.Handled(pending.kg),
                         pending = null,
                         lastSent = SentWeight(pending, clock.instant(), recordId),
+                        bodyFatDue = true,
                         problem = it.problem.takeIf { problem -> problem != Problem.HEALTH_PERMISSION },
                     )
                 }

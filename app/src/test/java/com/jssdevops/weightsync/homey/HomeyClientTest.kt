@@ -37,7 +37,7 @@ class HomeyClientTest {
         assertEquals(
             listOf(
                 PersonWeight(
-                    "measure_weight.weight_anna", "Anna", Reading(57.4, Instant.parse("2026-03-10T07:12:00.123Z")),
+                    "measure_weight.weight_anna", "Anna", Reading(57.4, Instant.parse("2026-03-10T07:12:00.123Z")), 12.1,
                 ),
                 PersonWeight("measure_weight.weight_ben", "Ben", Reading(null, null)),
             ),

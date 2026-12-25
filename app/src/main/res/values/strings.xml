@@ -34,7 +34,7 @@
     <string name="first_title">Is this a real weigh-in?</string>
     <string name="first_intro">Homey already holds a weight for you. Its time may be last night’s scale restart, not the moment you stood on it.</string>
     <string name="first_time">Homey’s time: %1$s</string>
-    <string name="first_permission">Android asks for permission to write weight when the app sends its first reading.</string>
+    <string name="first_permission">Android asks for permission to write weight and body fat when the app sends its first reading. Body fat is optional.</string>
     <string name="first_skip">Skip it and wait for the next one</string>
     <string name="first_send">Send it to Health Connect</string>
     <string name="first_empty_title">Ready for your first weigh-in</string>
@@ -44,13 +44,16 @@
     <string name="nothing_sent">No weight sent yet. Step on the scale and the app will pick it up.</string>
     <string name="weighed_and_sent">Weighed %1$s. In Health Connect since %2$s.</string>
     <string name="weighed">Weighed %1$s</string>
+    <string name="body_fat_sent">Body fat %1$s, also in Health Connect.</string>
+    <string name="body_fat_due">Body fat follows at a later sync.</string>
     <string name="sync_now">Sync now</string>
     <string name="syncing">Checking…</string>
     <string name="undo_last">Undo last</string>
     <string name="row_homey">Homey</string>
     <string name="row_homey_reached">Scale reached %1$s</string>
     <string name="row_health">Health Connect</string>
-    <string name="row_health_allowed">Allowed to write weight</string>
+    <string name="row_health_allowed">Allowed to write weight and body fat</string>
+    <string name="row_health_weight_only">Weight only. Tap to add body fat.</string>
     <string name="row_health_denied">Not allowed to write weight. Tap to allow.</string>
     <string name="row_health_unavailable">Not responding right now</string>
     <string name="row_background">Background sync</string>
@@ -65,16 +68,18 @@
     <string name="result_unreachable">No answer from Homey at the last check.</string>
     <string name="result_unexpected">Homey gave an answer this app does not understand.</string>
     <string name="result_write_failed">A weight has not reached Health Connect yet. The app will try again.</string>
+    <string name="result_body_fat_failed">Body fat has not reached Health Connect yet. The app will try again.</string>
     <string name="result_attention">The last check found a problem.</string>
     <string name="result_waiting">A new weight is waiting for permission.</string>
 
     <string name="undo_title">Remove %1$s\u00A0kg from Health Connect?</string>
     <string name="undo_intro">Use this when someone else stood on the scale. It removes only the last weight this app sent, from %1$s.</string>
+    <string name="undo_intro_body_fat">Use this when someone else stood on the scale. It removes only the last weight this app sent, from %1$s, and its body fat.</string>
     <string name="undo_note_title">Check Samsung Health afterwards</string>
     <string name="undo_note">It may keep its own copy. If so, delete the weight there too.</string>
     <string name="undo_confirm">Remove weight</string>
     <string name="undo_cancel">Keep it</string>
-    <string name="undo_failed">Health Connect did not remove the weight. Check that this app may write weight, then try again.</string>
+    <string name="undo_failed">Health Connect did not remove everything. Check that this app may write weight and body fat, then try again.</string>
 
     <string name="key_rejected_title">Homey refused the key</string>
     <string name="key_rejected_text">It was probably revoked. Create a new key for this phone in the Homey Web App and paste it here.</string>
@@ -106,7 +111,7 @@
     <string name="notification_no_contact_text">New weights are not reaching this phone.</string>
     <string name="notification_no_contact_action">See what to do</string>
 
-    <string name="privacy_title">How this app uses your weight</string>
-    <string name="privacy_text">The app reads one person’s weight from Homey on your home network and writes it to Health Connect on this phone. It does not read any health data, and it sends nothing to the internet.\n\nUndo last removes the last weight the app wrote. You can remove the permission at any time in Health Connect.</string>
+    <string name="privacy_title">How this app uses your weight and body fat</string>
+    <string name="privacy_text">The app reads one person’s weight and fat mass from Homey on your home network, and writes weight and body fat to Health Connect on this phone. It does not read any health data, and it sends nothing to the internet.\n\nUndo last removes the last weight the app wrote, with its body fat. You can remove either permission at any time in Health Connect.</string>
     <string name="close">Close</string>
 </resources>

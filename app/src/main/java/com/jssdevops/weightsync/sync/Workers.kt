@@ -21,7 +21,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val result = (applicationContext as WeightSyncApp).engine.sync()
         // The outcome only. Never log the key or the weight.
         Log.i(TAG, "Sync: ${result ?: "not set up"}")
-        return if (result == CheckResult.WRITE_FAILED) Result.retry() else Result.success()
+        val failed = result == CheckResult.WRITE_FAILED || result == CheckResult.BODY_FAT_FAILED
+        return if (failed) Result.retry() else Result.success()
     }
 }
 

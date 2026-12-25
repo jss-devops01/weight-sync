@@ -6,7 +6,13 @@ import java.time.Instant
 data class Reading(val kg: Double?, val lastUpdated: Instant?)
 
 /** One person's weight on the scale. [capabilityId] looks like `measure_weight.weight_<person>`. */
-data class PersonWeight(val capabilityId: String, val name: String, val reading: Reading)
+data class PersonWeight(
+    val capabilityId: String,
+    val name: String,
+    val reading: Reading,
+    /** Homey has no body fat percentage for this scale, only the mass. */
+    val fatMassKg: Double? = null,
+)
 
 data class ScaleDevice(
     val id: String,

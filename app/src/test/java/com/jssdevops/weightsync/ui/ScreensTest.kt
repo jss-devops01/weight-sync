@@ -61,8 +61,8 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Main(state: AppState, onUndo: () -> Unit = {}, access: WriteAccess = WriteAccess.ALLOWED) =
-        MainScreen(state, format, false, false, access, access == WriteAccess.ALLOWED, {}, onUndo, {}, {}, {})
+    private fun Main(state: AppState, onUndo: () -> Unit = {}, access: WriteAccess = WriteAccess.ALLOWED, bodyFatAccess: WriteAccess = access) =
+        MainScreen(state, format, false, false, access, bodyFatAccess, access == WriteAccess.ALLOWED, {}, onUndo, {}, {}, {})
 
     @Test
     fun connect() {
@@ -116,6 +116,20 @@ class ScreensTest {
         render("4-main-wide") { Main(state.copy(lastSent = heavy), access = WriteAccess.UNAVAILABLE) }
         compose.onNodeWithText("120.45").assertIsDisplayed()
         compose.onNodeWithText("Not responding right now").assertIsDisplayed()
+    }
+
+    @Test
+    fun mainWithBodyFat() {
+        render("4-main-body-fat") { Main(state.copy(lastSent = sent.copy(bodyFatPercent = 24.34))) }
+        compose.onNodeWithText("Body fat 24.3%, also in Health Connect.").assertIsDisplayed()
+        compose.onNodeWithText("Change connection").assertIsDisplayed()
+    }
+
+    @Test
+    fun mainWithoutBodyFatPermission() {
+        render("4-main-weight-only") { Main(state.copy(bodyFatDue = true), bodyFatAccess = WriteAccess.DENIED) }
+        compose.onNodeWithText("Weight only. Tap to add body fat.").assertIsDisplayed()
+        compose.onNodeWithText("Body fat follows at a later sync.").assertDoesNotExist()
     }
 
     @Test

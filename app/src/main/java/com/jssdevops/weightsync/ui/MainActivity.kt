@@ -35,7 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jssdevops.weightsync.BuildConfig
 import com.jssdevops.weightsync.R
 import com.jssdevops.weightsync.WeightSyncApp
-import com.jssdevops.weightsync.health.HealthWriter
+import com.jssdevops.weightsync.health.HealthData
 import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.settings.AppState
 import com.jssdevops.weightsync.settings.Problem
@@ -161,7 +161,8 @@ class MainActivity : ComponentActivity() {
                 format = format,
                 busy = ui.busy,
                 justChecked = ui.justChecked,
-                writeAccess = rememberWriteAccess(),
+                weightAccess = rememberWriteAccess(HealthData.WEIGHT),
+                bodyFatAccess = rememberWriteAccess(HealthData.BODY_FAT),
                 backgroundAllowed = rememberBackgroundAllowed(),
                 onSync = viewModel::sync,
                 onUndo = viewModel::openUndo,
@@ -191,19 +192,20 @@ class MainActivity : ComponentActivity() {
     ) = ProblemScreen(state.selection?.personName.orEmpty(), source, title, text, state.lastSent, format, actions)
 
     /**
-     * Returns a function that asks for permission to write weight. Android stops showing its dialog after two
+     * Returns a function that asks for permission to write weight and, optionally, body fat. Android stops showing its dialog after two
      * refusals, so after a refusal the function opens the app's Health Connect settings instead.
      */
     @Composable
     private fun rememberWeightPermissionRequest(onAnswer: () -> Unit): () -> Unit {
+        val permissions = remember { HealthData.entries.map { it.permission }.toSet() }
         var refused by rememberSaveable { mutableStateOf(false) }
         val launcher = rememberLauncherForActivityResult(
             PermissionController.createRequestPermissionResultContract(),
         ) { granted ->
-            refused = HealthWriter.WRITE_WEIGHT !in granted
+            refused = !granted.containsAll(permissions)
             onAnswer()
         }
-        return { if (refused) openHealthConnectSettings() else launcher.launch(setOf(HealthWriter.WRITE_WEIGHT)) }
+        return { if (refused) openHealthConnectSettings() else launcher.launch(permissions) }
     }
 
     /** Asked after setup, when the person knows what the app is for. Android ignores repeats after a refusal. */
@@ -221,10 +223,10 @@ class MainActivity : ComponentActivity() {
 
     /** Checked again on every resume, because both permissions can change in Android's settings. */
     @Composable
-    private fun rememberWriteAccess(): WriteAccess {
+    private fun rememberWriteAccess(data: HealthData): WriteAccess {
         var access by remember { mutableStateOf(WriteAccess.ALLOWED) }
         val resumes = rememberResumeCount()
-        LaunchedEffect(resumes) { access = (application as WeightSyncApp).health.writeAccess() }
+        LaunchedEffect(resumes) { access = (application as WeightSyncApp).health.writeAccess(data) }
         return access
     }
 
