@@ -63,6 +63,7 @@
     <string name="row_background_ok">Every 15 minutes at best, on Wi-Fi</string>
     <string name="row_background_limited">Android may pause it. Tap to allow background use.</string>
     <string name="change_connection">Change connection</string>
+    <string name="version">Version %1$s</string>
 
     <string name="result_nothing_new_now">Checked just now. Same weight, nothing sent.</string>
     <string name="result_nothing_new">Last check found nothing new.</string>

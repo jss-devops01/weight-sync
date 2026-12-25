@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jssdevops.weightsync.BuildConfig
 import com.jssdevops.weightsync.R
 
 object Colors {
@@ -124,8 +126,17 @@ fun ColumnScope.PushDown() = Spacer(Modifier.weight(1f))
 
 @Composable
 fun Header(right: String) {
+    val version = stringResource(R.string.version, BuildConfig.VERSION_NAME)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(stringResource(R.string.app_name), style = Type.AppName)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.app_name), Modifier.alignByBaseline(), style = Type.AppName)
+            Text(
+                BuildConfig.VERSION_NAME,
+                Modifier.alignByBaseline().semantics { contentDescription = version },
+                style = Type.Small,
+                color = Colors.Muted,
+            )
+        }
         Text(right, style = Type.Muted.copy(fontWeight = FontWeight.Medium))
     }
 }

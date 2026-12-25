@@ -12,9 +12,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import com.jssdevops.weightsync.BuildConfig
 import com.jssdevops.weightsync.R
 import com.jssdevops.weightsync.health.HealthAccess
 import com.jssdevops.weightsync.health.WriteAccess
@@ -138,6 +140,7 @@ class ScreensTest {
         render("4-main-body-fat") { Main(state.copy(lastSent = sent.copy(bodyFatPercent = 24.34))) }
         compose.onNodeWithText("Body fat 24.3%, also in Health Connect.").assertIsDisplayed()
         compose.onNodeWithText("Change connection").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
     }
 
     @Test
@@ -188,5 +191,6 @@ class ScreensTest {
             }
         }
         compose.onNodeWithText("Weighed today at 07:12").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
     }
 }
