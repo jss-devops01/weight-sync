@@ -11,7 +11,9 @@ fun localProperties(name: String) = Properties().apply {
     if (content != null) load(content.reader())
 }
 
-val people: String = localProperties("local.properties").getProperty("weightsync.people", "")
+val local = localProperties("local.properties")
+val people: String = local.getProperty("weightsync.people", "")
+val homeyAddress: String = local.getProperty("weightsync.homeyAddress", "")
 val signing = localProperties("keystore.properties")
 
 android {
@@ -22,9 +24,10 @@ android {
         applicationId = "com.jssdevops.weightsync"
         minSdk = 34 // Health Connect is part of Android from this version.
         targetSdk = 36 // 37 enforces the local network permission, which the app does not request yet.
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         buildConfigField("String", "PEOPLE", "\"$people\"")
+        buildConfigField("String", "HOMEY_ADDRESS", "\"$homeyAddress\"")
     }
 
     signingConfigs {

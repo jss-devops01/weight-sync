@@ -32,6 +32,7 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jssdevops.weightsync.BuildConfig
 import com.jssdevops.weightsync.R
 import com.jssdevops.weightsync.WeightSyncApp
 import com.jssdevops.weightsync.health.HealthWriter
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
             is Screen.Connect -> {
                 BackHandler(enabled = state.setupDone) { viewModel.openHome() }
                 ConnectScreen(
-                    savedAddress = state.address?.ip.orEmpty(),
+                    savedAddress = state.address?.ip ?: BuildConfig.HOMEY_ADDRESS,
                     hasSavedKey = screen.hasSavedKey,
                     busy = ui.busy,
                     error = ui.error,

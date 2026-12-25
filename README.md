@@ -22,7 +22,7 @@ Scale -> ESPHome -> Homey -> (Wi-Fi, HTTPS) -> this app -> Health Connect -> Sam
 Needs JDK 17 or later and the Android SDK (platform 37). Android Studio provides both.
 
 1. Copy `local.properties.example` to `local.properties` and edit it. `weightsync.people` limits who can be chosen, and
-   holds the weight ranges shown on the setup screen.
+   holds the weight ranges shown on the setup screen. `weightsync.homeyAddress` fills in Homey's address.
 2. Build and install:
 
    ```
