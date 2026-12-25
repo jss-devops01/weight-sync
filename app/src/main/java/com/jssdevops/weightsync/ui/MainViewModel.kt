@@ -13,6 +13,7 @@ import com.jssdevops.weightsync.homey.ScaleDevice
 import com.jssdevops.weightsync.settings.AppState
 import com.jssdevops.weightsync.settings.Problem
 import com.jssdevops.weightsync.settings.Selection
+import com.jssdevops.weightsync.settings.StoredKey
 import com.jssdevops.weightsync.sync.Baseline
 import com.jssdevops.weightsync.sync.Decision
 import com.jssdevops.weightsync.sync.SyncDecider
@@ -70,23 +71,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openConnect() {
-        viewModelScope.launch { show(Screen.Connect(hasSavedKey = store.apiKey() != null)) }
+        viewModelScope.launch { show(Screen.Connect(hasSavedKey = store.apiKey() is StoredKey.Available)) }
     }
 
     fun testConnection(addressText: String, keyText: String) = runBusy {
         val address = HomeyAddress.parse(addressText) ?: return@runBusy fail(R.string.error_address)
-        val key = keyText.trim().ifEmpty { store.apiKey() } ?: return@runBusy fail(R.string.error_key_missing)
+        val key = keyText.trim().ifEmpty { savedKey() } ?: return@runBusy fail(R.string.error_key_missing)
         loadScales(address, key) { store.saveConnection(address, key) }
     }
 
     /** Reloads the scales with the saved connection, after a scale or reading has disappeared. */
     fun chooseAgain() = runBusy {
         val address = store.current().address
-        val key = store.apiKey()
+        val key = savedKey()
         if (address == null || key == null) return@runBusy openConnect()
         loadScales(address, key)
         if (_ui.value.error != null) show(Screen.Connect(hasSavedKey = true), keepError = true)
     }
+
+    private suspend fun savedKey(): String? = (store.apiKey() as? StoredKey.Available)?.value
 
     private suspend fun loadScales(address: HomeyAddress, key: String, onSuccess: suspend () -> Unit = {}) {
         when (val result = app.homey.scales(address, key)) {

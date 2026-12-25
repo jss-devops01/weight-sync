@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jssdevops.weightsync.R
 import com.jssdevops.weightsync.WeightSyncApp
 import com.jssdevops.weightsync.health.HealthWriter
+import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.settings.AppState
 import com.jssdevops.weightsync.settings.Problem
 import com.jssdevops.weightsync.sync.SyncEngine
@@ -113,13 +115,12 @@ class MainActivity : ComponentActivity() {
         val format = Format()
         val allowWriting = rememberWeightPermissionRequest { viewModel.sync() }
         when {
-            state.problem == Problem.KEY_REJECTED -> Problem(
-                state, format, R.string.row_homey,
-                stringResource(R.string.key_rejected_title), stringResource(R.string.key_rejected_text),
-            ) {
-                PrimaryButton(stringResource(R.string.enter_new_key), viewModel::openConnect, enabled = !ui.busy)
-                SecondaryButton(stringResource(R.string.try_again), viewModel::sync, enabled = !ui.busy)
-            }
+            state.problem == Problem.KEY_REJECTED ->
+                KeyProblem(ui, state, format, R.string.key_rejected_title, R.string.key_rejected_text)
+            state.problem == Problem.KEY_UNREADABLE ->
+                KeyProblem(ui, state, format, R.string.key_unreadable_title, R.string.key_unreadable_text)
+            state.problem == Problem.KEY_MISSING ->
+                KeyProblem(ui, state, format, R.string.key_missing_title, R.string.key_missing_text)
             state.problem == Problem.READING_MISSING || state.problem == Problem.DEVICE_MISSING -> {
                 val device = state.selection?.deviceName.orEmpty()
                 val readingOnly = state.problem == Problem.READING_MISSING
@@ -159,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 format = format,
                 busy = ui.busy,
                 justChecked = ui.justChecked,
-                canWriteWeight = rememberCanWriteWeight(),
+                writeAccess = rememberWriteAccess(),
                 backgroundAllowed = rememberBackgroundAllowed(),
                 onSync = viewModel::sync,
                 onUndo = viewModel::openUndo,
@@ -168,6 +169,14 @@ class MainActivity : ComponentActivity() {
                 onChangeConnection = viewModel::openConnect,
             )
         }
+    }
+
+    @Composable
+    private fun KeyProblem(
+        ui: UiState, state: AppState, format: Format, @StringRes title: Int, @StringRes text: Int,
+    ) = Problem(state, format, R.string.row_homey, stringResource(title), stringResource(text)) {
+        PrimaryButton(stringResource(R.string.enter_new_key), viewModel::openConnect, enabled = !ui.busy)
+        SecondaryButton(stringResource(R.string.try_again), viewModel::sync, enabled = !ui.busy)
     }
 
     @Composable
@@ -211,11 +220,11 @@ class MainActivity : ComponentActivity() {
 
     /** Checked again on every resume, because both permissions can change in Android's settings. */
     @Composable
-    private fun rememberCanWriteWeight(): Boolean {
-        var allowed by remember { mutableStateOf(true) }
+    private fun rememberWriteAccess(): WriteAccess {
+        var access by remember { mutableStateOf(WriteAccess.ALLOWED) }
         val resumes = rememberResumeCount()
-        LaunchedEffect(resumes) { allowed = (application as WeightSyncApp).health.canWrite() }
-        return allowed
+        LaunchedEffect(resumes) { access = (application as WeightSyncApp).health.writeAccess() }
+        return access
     }
 
     @Composable

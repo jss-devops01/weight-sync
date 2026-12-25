@@ -11,7 +11,11 @@ import java.util.Locale
 /** The app is in English only, so dates are too, whatever the phone's language. */
 class Format(private val zone: ZoneId = ZoneId.systemDefault(), private val today: LocalDate = LocalDate.now(zone)) {
 
-    fun kg(kg: Double): String = BigDecimal.valueOf(kg).setScale(1, RoundingMode.HALF_UP).toPlainString()
+    /** The scale measures in steps of 0.05 kg: "57.4", but "57.45". */
+    fun kg(kg: Double): String {
+        val rounded = BigDecimal.valueOf(kg).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
+        return rounded.setScale(maxOf(rounded.scale(), 1)).toPlainString()
+    }
 
     fun time(instant: Instant): String = TIME.format(instant.atZone(zone))
 

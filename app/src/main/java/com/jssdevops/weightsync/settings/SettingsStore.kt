@@ -26,7 +26,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         dataStore.edit { prefs -> write(prefs, transform(read(prefs))) }
     }
 
-    suspend fun apiKey(): String? = dataStore.data.first()[API_KEY]?.let(cipher::decrypt)
+    suspend fun apiKey(): StoredKey {
+        val encrypted = dataStore.data.first()[API_KEY] ?: return StoredKey.Missing
+        return cipher.decrypt(encrypted)?.let { StoredKey.Available(it) } ?: StoredKey.Unreadable
+    }
 
     suspend fun saveConnection(address: HomeyAddress, apiKey: String) {
         val encrypted = cipher.encrypt(apiKey)
@@ -45,6 +48,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         baseline = p[BASELINE_KG]?.let(Baseline::Handled)
             ?: if (p[NO_WEIGHT_YET] == true) Baseline.NoWeightYet else Baseline.NotSet,
         pending = weighing(p[PENDING_KG], p[PENDING_TIME]),
+        recordVersion = p[RECORD_VERSION] ?: 1,
         lastSent = weighing(p[SENT_KG], p[SENT_TIME])?.let {
             SentWeight(it, Instant.ofEpochMilli(p[SENT_AT] ?: 0), p[SENT_RECORD_ID].orEmpty())
         },
@@ -67,6 +71,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         p[NO_WEIGHT_YET] = s.baseline == Baseline.NoWeightYet
         p.put(PENDING_KG, s.pending?.kg)
         p.put(PENDING_TIME, s.pending?.time?.toEpochMilli())
+        p[RECORD_VERSION] = s.recordVersion
         p.put(SENT_KG, s.lastSent?.weighing?.kg)
         p.put(SENT_TIME, s.lastSent?.weighing?.time?.toEpochMilli())
         p.put(SENT_AT, s.lastSent?.sentAt?.toEpochMilli())
@@ -97,6 +102,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         val NO_WEIGHT_YET = booleanPreferencesKey("no_weight_yet")
         val PENDING_KG = doublePreferencesKey("pending_kg")
         val PENDING_TIME = longPreferencesKey("pending_time")
+        val RECORD_VERSION = longPreferencesKey("record_version")
         val SENT_KG = doublePreferencesKey("sent_kg")
         val SENT_TIME = longPreferencesKey("sent_time")
         val SENT_AT = longPreferencesKey("sent_at")

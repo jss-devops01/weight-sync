@@ -83,7 +83,8 @@ uninstalled before the release version can be installed.
 - **Only a changed weight counts as new:** the scale's controller restarts every night and publishes old weights with a
   new time. Two weigh-ins in a row with exactly the same weight therefore count as one.
 - **Only the latest weight is visible:** weigh-ins between two syncs are lost, except the last one.
-- **No duplicates:** each record has an ID made of the device, the person and the time, so a retry replaces it.
+- **No duplicates:** each record has an ID made of the device, the person and the time, so a retry never adds a second one.
+  If Homey corrects a weight but keeps its time, a higher record version makes Health Connect replace the record.
 - **Logs** contain outcomes, never the key or a weight. To read them: `adb logcat -s WeightSync`.
 
 ## Licence of the font

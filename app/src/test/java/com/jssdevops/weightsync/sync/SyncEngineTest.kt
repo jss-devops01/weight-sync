@@ -2,6 +2,7 @@ package com.jssdevops.weightsync.sync
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.jssdevops.weightsync.health.WeightStore
+import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.health.WriteResult
 import com.jssdevops.weightsync.homey.HomeyAddress
 import com.jssdevops.weightsync.homey.HomeyApi
@@ -41,6 +42,7 @@ class SyncEngineTest {
     private val homey = FakeHomey()
     private val health = FakeHealth()
     private val alerts = FakeAlerts()
+    private val cipher = FakeCipher()
     private lateinit var store: SettingsStore
     private lateinit var engine: SyncEngine
 
@@ -50,7 +52,7 @@ class SyncEngineTest {
             PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + Job())) {
                 folder.root.resolve("settings.preferences_pb")
             },
-            ReversingCipher,
+            cipher,
         )
         engine = SyncEngine(homey, health, store, alerts, clock)
         store.saveConnection(HomeyAddress.parse("192.168.1.10")!!, "key")
@@ -122,7 +124,7 @@ class SyncEngineTest {
     fun `a missing permission keeps the weight and notifies once`() = runBlocking {
         setUpWithBaseline()
         homey.weigh(57.1, start)
-        health.permitted = false
+        health.access = WriteAccess.DENIED
         engine.sync()
         engine.sync()
         assertEquals(1, alerts.waiting)
@@ -134,15 +136,96 @@ class SyncEngineTest {
     fun `a waiting weight is sent without Homey once allowed`() = runBlocking {
         setUpWithBaseline()
         homey.weigh(57.1, start)
-        health.permitted = false
+        health.access = WriteAccess.DENIED
         engine.sync()
 
-        health.permitted = true
+        health.access = WriteAccess.ALLOWED
         homey.result = HomeyResult.Unreachable
         engine.sync()
         assertEquals(1, health.records.size)
         assertNull(store.current().problem)
         assertNull(store.current().pending)
+    }
+
+    @Test
+    fun `a failed write stays visible whatever Homey answers`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(57.1, start)
+        health.nextResult = WriteResult.FAILED
+        engine.sync()
+
+        homey.weigh(57.4, start) // Back to the handled weight, so Homey has nothing new.
+        assertEquals(CheckResult.WRITE_FAILED, engine.sync())
+        homey.result = HomeyResult.Unreachable
+        assertEquals(CheckResult.WRITE_FAILED, engine.sync())
+        assertEquals(CheckResult.WRITE_FAILED, store.current().lastCheck!!.result)
+        homey.result = HomeyResult.KeyRejected
+        assertEquals(CheckResult.WRITE_FAILED, engine.sync())
+        assertEquals(Problem.KEY_REJECTED, store.current().problem)
+    }
+
+    @Test
+    fun `a newer weight still replaces one that failed`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(57.1, start)
+        health.nextResult = WriteResult.FAILED
+        engine.sync()
+        homey.weigh(56.9, start.plusSeconds(60))
+        engine.sync()
+        assertEquals(56.9, store.current().pending!!.kg, 0.0)
+    }
+
+    @Test
+    fun `an unavailable Health Connect is retried and not shown as a missing permission`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(57.1, start)
+        health.access = WriteAccess.UNAVAILABLE
+        assertEquals(CheckResult.WRITE_FAILED, engine.sync())
+        assertNull(store.current().problem)
+        assertEquals(0, alerts.waiting)
+
+        health.access = WriteAccess.ALLOWED
+        assertEquals(CheckResult.SENT, engine.sync())
+        assertEquals(1, health.records.size)
+    }
+
+    @Test
+    fun `a corrected weight with the same time replaces the record`() = runBlocking {
+        setUpWithBaseline()
+        homey.weigh(57.1, start)
+        engine.sync()
+        homey.weigh(57.2, start)
+        assertEquals(CheckResult.SENT, engine.sync())
+        assertEquals(mapOf(recordId(start) to Weighing(57.2, start)), health.records)
+
+        engine.undoLast()
+        homey.weigh(57.3, start)
+        engine.sync()
+        assertEquals(mapOf(recordId(start) to Weighing(57.3, start)), health.records)
+    }
+
+    @Test
+    fun `missing, unreadable and rejected keys are told apart`() = runBlocking {
+        setUpWithBaseline()
+        cipher.readable = false
+        assertEquals(CheckResult.NEEDS_ATTENTION, engine.sync())
+        assertEquals(Problem.KEY_UNREADABLE, store.current().problem)
+        assertEquals(0, homey.calls)
+
+        cipher.readable = true
+        homey.result = HomeyResult.KeyRejected
+        engine.sync()
+        assertEquals(Problem.KEY_REJECTED, store.current().problem)
+
+        val empty = SettingsStore(
+            PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + Job())) {
+                folder.root.resolve("empty.preferences_pb")
+            },
+            cipher,
+        )
+        empty.update { it.copy(setupDone = true) }
+        SyncEngine(homey, health, empty, alerts, clock).sync()
+        assertEquals(Problem.KEY_MISSING, empty.current().problem)
     }
 
     @Test
@@ -211,9 +294,10 @@ class SyncEngineTest {
         override fun withZone(zone: java.time.ZoneId) = this
     }
 
-    private object ReversingCipher : KeyCipher {
+    private class FakeCipher : KeyCipher {
+        var readable = true
         override fun encrypt(plaintext: String) = plaintext.reversed()
-        override fun decrypt(ciphertext: String) = ciphertext.reversed()
+        override fun decrypt(ciphertext: String) = ciphertext.reversed().takeIf { readable }
     }
 
     private class FakeHomey : HomeyApi {
@@ -234,17 +318,22 @@ class SyncEngineTest {
         }
     }
 
+    /** Like Health Connect, reports success but ignores a version that is not higher than the stored one. */
     private class FakeHealth : WeightStore {
         val records = mutableMapOf<String, Weighing>()
-        var permitted = true
+        private val versions = mutableMapOf<String, Long>()
+        var access = WriteAccess.ALLOWED
         var nextResult = WriteResult.SUCCESS
         var writes = 0
 
-        override suspend fun canWrite() = permitted
+        override suspend fun writeAccess() = access
 
-        override suspend fun write(weighing: Weighing, recordId: String): WriteResult {
+        override suspend fun write(weighing: Weighing, recordId: String, version: Long): WriteResult {
             writes++
-            if (nextResult == WriteResult.SUCCESS) records[recordId] = weighing
+            if (nextResult == WriteResult.SUCCESS && version > (versions[recordId] ?: -1)) {
+                records[recordId] = weighing
+                versions[recordId] = version
+            }
             return nextResult
         }
 

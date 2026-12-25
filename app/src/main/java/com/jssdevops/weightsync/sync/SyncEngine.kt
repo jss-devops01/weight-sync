@@ -1,6 +1,7 @@
 package com.jssdevops.weightsync.sync
 
 import com.jssdevops.weightsync.health.WeightStore
+import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.health.WriteResult
 import com.jssdevops.weightsync.homey.HomeyApi
 import com.jssdevops.weightsync.homey.HomeyResult
@@ -12,6 +13,7 @@ import com.jssdevops.weightsync.settings.Problem
 import com.jssdevops.weightsync.settings.Selection
 import com.jssdevops.weightsync.settings.SentWeight
 import com.jssdevops.weightsync.settings.SettingsStore
+import com.jssdevops.weightsync.settings.StoredKey
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -41,7 +43,14 @@ class SyncEngine(
         if (!store.current().setupDone) return null
         // A weight that is already on this phone can be sent without Homey.
         val flushed = if (store.current().pending != null) sendPending() else null
-        val result = combine(flushed, fetchAndSend())
+        val fetched = fetchAndSend()
+        val result = when {
+            flushed == null -> fetched
+            // Homey was still read, for a newer weight and the contact time, but that must not hide the failure.
+            store.current().pending != null -> flushed
+            flushed == CheckResult.SENT && fetched == CheckResult.NOTHING_NEW -> CheckResult.SENT
+            else -> fetched
+        }
         store.update { it.copy(lastCheck = LastCheck(result, clock.instant())) }
         result
     }
@@ -52,7 +61,7 @@ class SyncEngine(
             it.copy(
                 setupDone = true,
                 baseline = baseline,
-                pending = send,
+                pending = null,
                 lastSent = null,
                 problem = null,
                 lastContactAt = clock.instant(),
@@ -63,6 +72,7 @@ class SyncEngine(
         alerts.clearWeightWaiting()
         alerts.clearNoContact()
         if (send != null) {
+            store.update { it.withPending(send) }
             val result = sendPending()
             store.update { it.copy(lastCheck = LastCheck(result, clock.instant())) }
         }
@@ -89,8 +99,12 @@ class SyncEngine(
         val state = store.current()
         val address = state.address
         val selection = state.selection
-        val key = store.apiKey()
-        if (address == null || selection == null || key == null) return needsAttention(Problem.KEY_REJECTED)
+        val key = when (val stored = store.apiKey()) {
+            StoredKey.Missing -> return needsAttention(Problem.KEY_MISSING)
+            StoredKey.Unreadable -> return needsAttention(Problem.KEY_UNREADABLE)
+            is StoredKey.Available -> stored.value
+        }
+        if (address == null || selection == null) return needsAttention(Problem.DEVICE_MISSING)
 
         return when (val response = homey.scale(address, key, selection.deviceId)) {
             HomeyResult.Unreachable -> CheckResult.HOMEY_UNREACHABLE
@@ -131,7 +145,7 @@ class SyncEngine(
                 // Saved before writing. If the write fails, the retry keeps the original time and record ID, even
                 // when the nightly restart has given the same weight a new time.
                 val alreadyWaiting = state.pending?.let { SyncDecider.isSameWeight(it.kg, decision.weighing.kg) }
-                if (alreadyWaiting != true) store.update { it.copy(pending = decision.weighing) }
+                if (alreadyWaiting != true) store.update { it.withPending(decision.weighing) }
                 sendPending()
             }
         }
@@ -141,10 +155,14 @@ class SyncEngine(
         val state = store.current()
         val pending = state.pending ?: return CheckResult.NOTHING_NEW
         val selection = state.selection ?: return CheckResult.NOTHING_NEW
-        if (!health.canWrite()) return weightWaiting()
+        when (health.writeAccess()) {
+            WriteAccess.ALLOWED -> Unit
+            WriteAccess.DENIED -> return weightWaiting()
+            WriteAccess.UNAVAILABLE -> return CheckResult.WRITE_FAILED
+        }
 
         val recordId = recordId(selection, pending.time)
-        return when (health.write(pending, recordId)) {
+        return when (health.write(pending, recordId, state.recordVersion)) {
             WriteResult.NO_PERMISSION -> weightWaiting()
             WriteResult.FAILED -> CheckResult.WRITE_FAILED
             WriteResult.SUCCESS -> {
@@ -173,10 +191,6 @@ class SyncEngine(
         store.update { it.copy(problem = problem) }
         return CheckResult.NEEDS_ATTENTION
     }
-
-    /** A weight that was sent from the phone is still worth reporting when Homey then had nothing new. */
-    private fun combine(flushed: CheckResult?, fetched: CheckResult): CheckResult =
-        if (flushed == CheckResult.SENT && fetched == CheckResult.NOTHING_NEW) CheckResult.SENT else fetched
 
     companion object {
         val NO_CONTACT_LIMIT: Duration = Duration.ofDays(7)

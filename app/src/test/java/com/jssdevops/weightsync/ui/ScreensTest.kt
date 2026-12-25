@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.jssdevops.weightsync.R
+import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.homey.PersonWeight
 import com.jssdevops.weightsync.homey.Reading
 import com.jssdevops.weightsync.homey.ScaleDevice
@@ -60,8 +61,8 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Main(state: AppState, onUndo: () -> Unit = {}, allowed: Boolean = true) =
-        MainScreen(state, format, false, false, allowed, allowed, {}, onUndo, {}, {}, {})
+    private fun Main(state: AppState, onUndo: () -> Unit = {}, access: WriteAccess = WriteAccess.ALLOWED) =
+        MainScreen(state, format, false, false, access, access == WriteAccess.ALLOWED, {}, onUndo, {}, {}, {})
 
     @Test
     fun connect() {
@@ -104,9 +105,23 @@ class ScreensTest {
 
     @Test
     fun mainBeforeTheFirstWeight() {
-        render("4-main-empty") { Main(state.copy(lastSent = null, lastCheck = null), allowed = false) }
+        render("4-main-empty") { Main(state.copy(lastSent = null, lastCheck = null), access = WriteAccess.DENIED) }
         compose.onNodeWithText("Undo last").assertIsNotEnabled()
         compose.onNodeWithText("Not allowed to write weight. Tap to allow.").assertIsDisplayed()
+    }
+
+    @Test
+    fun mainWithTheWidestWeight() {
+        val heavy = sent.copy(weighing = weighing.copy(kg = 120.45))
+        render("4-main-wide") { Main(state.copy(lastSent = heavy), access = WriteAccess.UNAVAILABLE) }
+        compose.onNodeWithText("120.45").assertIsDisplayed()
+        compose.onNodeWithText("Not responding right now").assertIsDisplayed()
+    }
+
+    @Test
+    fun mainWithTwoDecimals() {
+        render("4-main-decimals") { Main(state.copy(lastSent = sent.copy(weighing = weighing.copy(kg = 57.45)))) }
+        compose.onNodeWithText("57.45").assertIsDisplayed()
     }
 
     @Test

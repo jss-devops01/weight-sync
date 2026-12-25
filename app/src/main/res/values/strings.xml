@@ -52,6 +52,7 @@
     <string name="row_health">Health Connect</string>
     <string name="row_health_allowed">Allowed to write weight</string>
     <string name="row_health_denied">Not allowed to write weight. Tap to allow.</string>
+    <string name="row_health_unavailable">Not responding right now</string>
     <string name="row_background">Background sync</string>
     <string name="row_background_ok">Every 15 minutes at best, on Wi-Fi</string>
     <string name="row_background_limited">Android may pause it. Tap to allow background use.</string>
@@ -63,7 +64,7 @@
     <string name="result_no_usable_weight">Homey has no usable weight right now.</string>
     <string name="result_unreachable">No answer from Homey at the last check.</string>
     <string name="result_unexpected">Homey gave an answer this app does not understand.</string>
-    <string name="result_write_failed">Health Connect did not accept the weight. The app will try again.</string>
+    <string name="result_write_failed">A weight has not reached Health Connect yet. The app will try again.</string>
     <string name="result_attention">The last check found a problem.</string>
     <string name="result_waiting">A new weight is waiting for permission.</string>
 
@@ -77,6 +78,10 @@
 
     <string name="key_rejected_title">Homey refused the key</string>
     <string name="key_rejected_text">It was probably revoked. Create a new key for this phone in the Homey Web App and paste it here.</string>
+    <string name="key_unreadable_title">This phone can’t read the saved key</string>
+    <string name="key_unreadable_text">Homey did not refuse it, but Android can no longer decrypt it. Homey shows a key only once, so create a new one for this phone in the Homey Web App and paste it here.</string>
+    <string name="key_missing_title">No API key on this phone</string>
+    <string name="key_missing_text">Create a key for this phone in the Homey Web App and paste it here.</string>
     <string name="enter_new_key">Enter a new key</string>
 
     <string name="no_contact_title">No contact with Homey for 7 days</string>

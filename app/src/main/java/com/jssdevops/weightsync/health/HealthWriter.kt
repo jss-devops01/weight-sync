@@ -15,26 +15,35 @@ import kotlinx.coroutines.CancellationException
 
 enum class WriteResult { SUCCESS, NO_PERMISSION, FAILED }
 
-interface WeightStore {
-    suspend fun canWrite(): Boolean
+/** [UNAVAILABLE] means Health Connect did not answer, which says nothing about the permission. */
+enum class WriteAccess { ALLOWED, DENIED, UNAVAILABLE }
 
-    /** Writes the weight. Repeating the call with the same [recordId] never creates a second record. */
-    suspend fun write(weighing: Weighing, recordId: String): WriteResult
+interface WeightStore {
+    suspend fun writeAccess(): WriteAccess
+
+    /**
+     * Writes the weight. Repeating the call with the same [recordId] never creates a second record.
+     *
+     * Health Connect replaces an existing record only when [version] is higher, and otherwise ignores the call
+     * without reporting it. A retry keeps its version; a different weight needs a new one.
+     */
+    suspend fun write(weighing: Weighing, recordId: String, version: Long): WriteResult
 
     suspend fun delete(recordId: String): WriteResult
 }
 
 class HealthWriter(private val context: Context) : WeightStore {
 
-    override suspend fun canWrite(): Boolean =
+    override suspend fun writeAccess(): WriteAccess =
         try {
-            WRITE_WEIGHT in client().permissionController.getGrantedPermissions()
+            val granted = client().permissionController.getGrantedPermissions()
+            if (WRITE_WEIGHT in granted) WriteAccess.ALLOWED else WriteAccess.DENIED
         } catch (e: Exception) {
             if (!e.isHealthConnectFailure()) throw e
-            false
+            WriteAccess.UNAVAILABLE
         }
 
-    override suspend fun write(weighing: Weighing, recordId: String): WriteResult = attempt {
+    override suspend fun write(weighing: Weighing, recordId: String, version: Long): WriteResult = attempt {
         client().insertRecords(
             listOf(
                 WeightRecord(
@@ -44,7 +53,7 @@ class HealthWriter(private val context: Context) : WeightStore {
                     metadata = Metadata.activelyRecorded(
                         device = Device(type = Device.TYPE_SCALE),
                         clientRecordId = recordId,
-                        clientRecordVersion = 1,
+                        clientRecordVersion = version,
                     ),
                 ),
             ),

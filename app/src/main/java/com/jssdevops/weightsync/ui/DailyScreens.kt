@@ -39,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jssdevops.weightsync.R
+import com.jssdevops.weightsync.health.WriteAccess
 import com.jssdevops.weightsync.settings.AppState
 import com.jssdevops.weightsync.settings.CheckResult
 import com.jssdevops.weightsync.settings.Problem
@@ -53,7 +54,7 @@ fun MainScreen(
     format: Format,
     busy: Boolean,
     justChecked: Boolean,
-    canWriteWeight: Boolean,
+    writeAccess: WriteAccess,
     backgroundAllowed: Boolean,
     onSync: () -> Unit,
     onUndo: () -> Unit,
@@ -67,7 +68,10 @@ fun MainScreen(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.last_sent), style = Type.Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(sent?.let { format.kg(it.weighing.kg) } ?: "–", Modifier.alignByBaseline(), style = Type.Hero)
+                val weight = sent?.let { format.kg(it.weighing.kg) } ?: "–"
+                // "120.45" does not fit next to the unit at full size.
+                val style = if (weight.length > 5) Type.Hero.copy(fontSize = 76.sp) else Type.Hero
+                Text(weight, Modifier.alignByBaseline(), style = style, maxLines = 1)
                 Text(stringResource(R.string.kg), Modifier.alignByBaseline(), style = Type.Unit, fontSize = 24.sp)
             }
             if (sent != null) WeightRuler(sent.weighing.kg)
@@ -105,8 +109,14 @@ fun MainScreen(
             RowDivider()
             StatusRow(
                 R.string.row_health,
-                stringResource(if (canWriteWeight) R.string.row_health_allowed else R.string.row_health_denied),
-                onClick = onAllowWriting.takeUnless { canWriteWeight },
+                stringResource(
+                    when (writeAccess) {
+                        WriteAccess.ALLOWED -> R.string.row_health_allowed
+                        WriteAccess.DENIED -> R.string.row_health_denied
+                        WriteAccess.UNAVAILABLE -> R.string.row_health_unavailable
+                    },
+                ),
+                onClick = onAllowWriting.takeIf { writeAccess == WriteAccess.DENIED },
             )
             RowDivider()
             StatusRow(

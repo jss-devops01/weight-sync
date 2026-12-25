@@ -14,8 +14,17 @@ data class Selection(
 
 data class SentWeight(val weighing: Weighing, val sentAt: Instant, val recordId: String)
 
+sealed interface StoredKey {
+    data object Missing : StoredKey
+
+    /** A key is stored, but this phone can no longer decrypt it, for example after a Keystore reset. */
+    data object Unreadable : StoredKey
+
+    data class Available(val value: String) : StoredKey
+}
+
 /** A problem that needs the user. Being offline for a while is not one. */
-enum class Problem { KEY_REJECTED, READING_MISSING, DEVICE_MISSING, HEALTH_PERMISSION }
+enum class Problem { KEY_MISSING, KEY_UNREADABLE, KEY_REJECTED, READING_MISSING, DEVICE_MISSING, HEALTH_PERMISSION }
 
 enum class CheckResult { SENT, NOTHING_NEW, NO_USABLE_WEIGHT, HOMEY_UNREACHABLE, HOMEY_UNEXPECTED, NEEDS_ATTENTION, WRITE_FAILED }
 
@@ -29,9 +38,13 @@ data class AppState(
     val baseline: Baseline = Baseline.NotSet,
     /** A new weight that has not reached Health Connect yet. */
     val pending: Weighing? = null,
+    /** Goes up with every new [pending] weight, so that a corrected weight replaces its earlier record. */
+    val recordVersion: Long = 1,
     val lastSent: SentWeight? = null,
     val lastContactAt: Instant? = null,
     val noContactNotified: Boolean = false,
     val problem: Problem? = null,
     val lastCheck: LastCheck? = null,
-)
+) {
+    fun withPending(weighing: Weighing) = copy(pending = weighing, recordVersion = recordVersion + 1)
+}
