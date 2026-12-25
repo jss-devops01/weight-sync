@@ -1,0 +1,8 @@
+<!-- The scale ruler from the daily screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:pathData="M32,50V66M43,50V59M65,50V59M76,50V66" />
+    <path android:strokeColor="#FFFFD88A" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M54,38V68" />
+</vector>

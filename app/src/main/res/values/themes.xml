@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#E9EDF0</color>
+    <color name="blue">#1F4FD8</color>
+    <!-- The design has no dark version, so the app is always light. -->
+    <style name="Theme.WeightSync" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

@@ -1,0 +1,132 @@
+package com.jssdevops.weightsync.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.jssdevops.weightsync.R
+import com.jssdevops.weightsync.homey.PersonWeight
+import com.jssdevops.weightsync.homey.Reading
+import com.jssdevops.weightsync.homey.ScaleDevice
+import com.jssdevops.weightsync.settings.AppState
+import com.jssdevops.weightsync.settings.CheckResult
+import com.jssdevops.weightsync.settings.LastCheck
+import com.jssdevops.weightsync.settings.Selection
+import com.jssdevops.weightsync.settings.SentWeight
+import com.jssdevops.weightsync.sync.Weighing
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Renders each screen at the design's size (360 x 800) and saves it in `app/build/screens`. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w360dp-h800dp-xhdpi", application = android.app.Application::class)
+class ScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val format = Format(ZoneOffset.UTC, LocalDate.parse("2026-03-10"))
+    private val weighing = Weighing(57.4, Instant.parse("2026-03-10T07:12:00Z"))
+    private val sent = SentWeight(weighing, Instant.parse("2026-03-10T07:24:00Z"), "id")
+    private val state = AppState(
+        selection = Selection("scale-1", "Scale", "measure_weight.weight_anna", "Anna"),
+        setupDone = true,
+        lastSent = sent,
+        lastContactAt = sent.sentAt,
+        lastCheck = LastCheck(CheckResult.NOTHING_NEW, sent.sentAt),
+    )
+
+    private fun render(name: String, content: @Composable () -> Unit) {
+        compose.setContent { AppTheme { Box { content() } } }
+        val file = File("build/screens/$name.png").apply { parentFile!!.mkdirs() }
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Composable
+    private fun Main(state: AppState, onUndo: () -> Unit = {}, allowed: Boolean = true) =
+        MainScreen(state, format, false, false, allowed, allowed, {}, onUndo, {}, {}, {})
+
+    @Test
+    fun connect() {
+        var tested: Pair<String, String>? = null
+        render("1-connect") { ConnectScreen("192.168.1.10", false, false, null) { a, k -> tested = a to k } }
+        compose.onNodeWithText("Test connection").assertIsDisplayed().performClick()
+        assertEquals("192.168.1.10" to "", tested)
+    }
+
+    @Test
+    fun choose() {
+        val people = listOf("Anna", "Ben").map { PersonWeight("weight_$it", it, Reading(57.4, null)) }
+        var chosen: String? = null
+        render("2-choose") {
+            ChooseScreen(
+                listOf(ScaleDevice("scale-1", "Scale", "Bedroom", people)), null, null,
+                { "Readings from 50 to 65 kg" }, { _, capability -> chosen = capability }, {},
+            )
+        }
+        compose.onNodeWithText("Ben").performClick()
+        compose.onNodeWithText("Continue").assertIsDisplayed().performClick()
+        assertEquals("weight_Ben", chosen)
+    }
+
+    @Test
+    fun firstReading() {
+        render("3-first") { FirstReadingScreen(weighing, format, false, {}, {}) }
+        compose.onNodeWithText("Homey’s time: today, 07:12").assertIsDisplayed()
+        compose.onNodeWithText("Send it to Health Connect").assertIsDisplayed()
+    }
+
+    @Test
+    fun main() {
+        var undone = false
+        render("4-main") { Main(state, onUndo = { undone = true }) }
+        compose.onNodeWithText("Weighed today at 07:12. In Health Connect since 07:24.").assertIsDisplayed()
+        compose.onNodeWithText("Undo last").performClick()
+        assertEquals(true, undone)
+    }
+
+    @Test
+    fun mainBeforeTheFirstWeight() {
+        render("4-main-empty") { Main(state.copy(lastSent = null, lastCheck = null), allowed = false) }
+        compose.onNodeWithText("Undo last").assertIsNotEnabled()
+        compose.onNodeWithText("Not allowed to write weight. Tap to allow.").assertIsDisplayed()
+    }
+
+    @Test
+    fun undo() {
+        render("5-undo") { UndoScreen(sent, format, false, false, {}, {}) }
+        compose.onNodeWithText("Remove 57.4\u00A0kg from Health Connect?").assertIsDisplayed()
+    }
+
+    @Test
+    fun problem() {
+        render("6-key-rejected") {
+            ProblemScreen(
+                "Anna", R.string.row_homey, "Homey refused the key",
+                "It was probably revoked. Create a new key for this phone in the Homey Web App and paste it here.",
+                sent, format,
+            ) {
+                PrimaryButton("Enter a new key", {})
+                SecondaryButton("Try again", {})
+            }
+        }
+        compose.onNodeWithText("Weighed today at 07:12").assertIsDisplayed()
+    }
+}

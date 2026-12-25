@@ -1,0 +1,7 @@
+# Copy to local.properties, which Git ignores.
+sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
+
+# Who can be chosen on the phone, in this order, and the range the scale's firmware assigns to each.
+# Use the last part of the Homey capability ID: measure_weight.weight_anna becomes "anna".
+# Leave it out to offer everyone on the scale.
+weightsync.people=anna:50-65,ben:75-

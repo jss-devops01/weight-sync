@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+*.iml
+*.apk
+
+# Machine-specific or secret
+local.properties
+keystore.properties
+*.jks
+*.keystore

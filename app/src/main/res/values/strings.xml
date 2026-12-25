@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Weight bridge</string>
+    <string name="step">Step %1$d of 3</string>
+    <string name="back">Back</string>
+    <string name="continue_button">Continue</string>
+    <string name="try_again">Try again</string>
+    <string name="kg">kg</string>
+
+    <string name="connect_title">Connect to your Homey</string>
+    <string name="connect_intro">The app reads the scale over your home Wi-Fi. Nothing goes through a cloud service.</string>
+    <string name="address_label">Homey IP address</string>
+    <string name="address_placeholder" translatable="false">192.168.1.10</string>
+    <string name="address_help">Reserve this address in your router so it never changes.</string>
+    <string name="key_label">API key</string>
+    <string name="key_placeholder">Paste the key</string>
+    <string name="key_placeholder_saved">Leave empty to keep the current key</string>
+    <string name="key_help">Having the Homey app on this phone is not enough. Create a key in the Homey Web App, under Settings, API Keys. Allow only reading devices.</string>
+    <string name="key_storage">The key is stored encrypted on this phone.</string>
+    <string name="test_connection">Test connection</string>
+    <string name="testing">Testing…</string>
+    <string name="error_address">Enter an IP address, such as 192.168.1.10.</string>
+    <string name="error_key_missing">Paste an API key.</string>
+    <string name="error_unreachable">No answer from Homey. Check the address and that this phone is on your home Wi-Fi.</string>
+    <string name="error_key_rejected">Homey refused the key. Check that it is complete and allows reading devices.</string>
+    <string name="error_no_scale">Homey answered, but it has no scale with a weight per person.</string>
+    <string name="error_unexpected">Homey gave an answer this app does not understand. Check that Homey is up to date.</string>
+
+    <string name="choose_title">Whose weight goes on this phone?</string>
+    <string name="choose_intro">One person per phone. Other people’s weights stay in Homey.</string>
+    <string name="scale_label">Scale</string>
+    <string name="person_label">Person</string>
+
+    <string name="first_title">Is this a real weigh-in?</string>
+    <string name="first_intro">Homey already holds a weight for you. Its time may be last night’s scale restart, not the moment you stood on it.</string>
+    <string name="first_time">Homey’s time: %1$s</string>
+    <string name="first_permission">Android asks for permission to write weight when the app sends its first reading.</string>
+    <string name="first_skip">Skip it and wait for the next one</string>
+    <string name="first_send">Send it to Health Connect</string>
+    <string name="first_empty_title">Ready for your first weigh-in</string>
+    <string name="first_empty_intro">Homey has no weight for you yet. The app will send the next one.</string>
+
+    <string name="last_sent">Last weight sent</string>
+    <string name="nothing_sent">No weight sent yet. Step on the scale and the app will pick it up.</string>
+    <string name="weighed_and_sent">Weighed %1$s. In Health Connect since %2$s.</string>
+    <string name="weighed">Weighed %1$s</string>
+    <string name="sync_now">Sync now</string>
+    <string name="syncing">Checking…</string>
+    <string name="undo_last">Undo last</string>
+    <string name="row_homey">Homey</string>
+    <string name="row_homey_reached">Scale reached %1$s</string>
+    <string name="row_health">Health Connect</string>
+    <string name="row_health_allowed">Allowed to write weight</string>
+    <string name="row_health_denied">Not allowed to write weight. Tap to allow.</string>
+    <string name="row_background">Background sync</string>
+    <string name="row_background_ok">Every 15 minutes at best, on Wi-Fi</string>
+    <string name="row_background_limited">Android may pause it. Tap to allow background use.</string>
+    <string name="change_connection">Change connection</string>
+
+    <string name="result_nothing_new_now">Checked just now. Same weight, nothing sent.</string>
+    <string name="result_nothing_new">Last check found nothing new.</string>
+    <string name="result_sent">New weight sent to Health Connect.</string>
+    <string name="result_no_usable_weight">Homey has no usable weight right now.</string>
+    <string name="result_unreachable">No answer from Homey at the last check.</string>
+    <string name="result_unexpected">Homey gave an answer this app does not understand.</string>
+    <string name="result_write_failed">Health Connect did not accept the weight. The app will try again.</string>
+    <string name="result_attention">The last check found a problem.</string>
+    <string name="result_waiting">A new weight is waiting for permission.</string>
+
+    <string name="undo_title">Remove %1$s\u00A0kg from Health Connect?</string>
+    <string name="undo_intro">Use this when someone else stood on the scale. It removes only the last weight this app sent, from %1$s.</string>
+    <string name="undo_note_title">Check Samsung Health afterwards</string>
+    <string name="undo_note">It may keep its own copy. If so, delete the weight there too.</string>
+    <string name="undo_confirm">Remove weight</string>
+    <string name="undo_cancel">Keep it</string>
+    <string name="undo_failed">Health Connect did not remove the weight. Check that this app may write weight, then try again.</string>
+
+    <string name="key_rejected_title">Homey refused the key</string>
+    <string name="key_rejected_text">It was probably revoked. Create a new key for this phone in the Homey Web App and paste it here.</string>
+    <string name="enter_new_key">Enter a new key</string>
+
+    <string name="no_contact_title">No contact with Homey for 7 days</string>
+    <string name="no_contact_text">Your phone may have put this app to sleep, or Homey’s address may have changed. Only the latest weight will catch up.</string>
+    <string name="allow_background">Allow background use</string>
+    <string name="check_address">Check the address</string>
+
+    <string name="permission_title">A new weight is waiting</string>
+    <string name="permission_text">The app is not allowed to write weight to Health Connect. It will send %1$s\u00A0kg as soon as you allow it.</string>
+    <string name="allow_writing">Allow writing weight</string>
+    <string name="not_now">Not now</string>
+
+    <string name="reading_missing_title">Your weight is missing from the scale</string>
+    <string name="reading_missing_text">Homey still has the %1$s device, but not this reading. An update may have renamed it. Choose your name again to continue.</string>
+    <string name="device_missing_title">The scale is missing from Homey</string>
+    <string name="device_missing_text">Homey no longer has the %1$s device. It may have been paired again. Choose the scale and your name again to continue.</string>
+    <string name="choose_again">Choose again</string>
+
+    <string name="notification_channel">Problems that need you</string>
+    <string name="notification_waiting_text">Allow the app to write weight to Health Connect.</string>
+    <string name="notification_waiting_action">Fix permission</string>
+    <string name="notification_no_contact_text">New weights are not reaching this phone.</string>
+    <string name="notification_no_contact_action">See what to do</string>
+
+    <string name="privacy_title">How this app uses your weight</string>
+    <string name="privacy_text">The app reads one person’s weight from Homey on your home network and writes it to Health Connect on this phone. It does not read any health data, and it sends nothing to the internet.\n\nUndo last removes the last weight the app wrote. You can remove the permission at any time in Health Connect.</string>
+    <string name="close">Close</string>
+</resources>
